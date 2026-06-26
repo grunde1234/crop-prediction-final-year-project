@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crop Suitability Prediction Using Machine Learning</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--soil:#2C1A0E;--bark:#4A2C17;--moss:#3D6B35;--leaf:#5A9E4A;--sprout:#8DC87A;--mist:#F0EDE5;--cream:#FAF8F3;--clay:#B5704A;--shadow:rgba(44,26,14,0.18)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--soil);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(ellipse at 15% 20%,rgba(93,158,74,0.08) 0%,transparent 50%),radial-gradient(ellipse at 85% 80%,rgba(181,112,74,0.07) 0%,transparent 50%);pointer-events:none;z-index:0}
+
+/* Header */
+header{position:relative;z-index:10;padding:16px 32px;border-bottom:1px solid rgba(74,44,23,0.12);background:rgba(250,248,243,0.97)}
+.header-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:40px;height:40px;background:var(--moss);border-radius:11px;display:grid;place-items:center;font-size:20px;flex-shrink:0;box-shadow:0 4px 12px rgba(61,107,53,0.3)}
+.logo-texts{display:flex;flex-direction:column;gap:1px}
+.logo-title{font-family:'Playfair Display',serif;font-size:13px;font-weight:700;color:var(--soil);line-height:1.2}
+.logo-sub{font-size:10px;color:var(--bark);opacity:.55;letter-spacing:.3px}
+.header-badge{background:var(--moss);color:white;font-size:10px;font-weight:500;padding:4px 12px;border-radius:20px;letter-spacing:1px;text-transform:uppercase;flex-shrink:0}
+
+/* Hero */
+.hero{position:relative;z-index:1;text-align:center;padding:44px 24px 24px;max-width:620px;margin:0 auto}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:500;letter-spacing:2px;text-transform:uppercase;color:var(--clay);margin-bottom:12px}
+.hero-eyebrow::before,.hero-eyebrow::after{content:'';display:block;width:20px;height:1px;background:var(--clay);opacity:.4}
+h1{font-family:'Playfair Display',serif;font-size:clamp(26px,4vw,46px);font-weight:900;line-height:1.1;color:var(--soil);margin-bottom:10px}
+h1 em{color:var(--moss);font-style:italic}
+.hero-sub{font-size:14px;color:var(--bark);opacity:.7;line-height:1.6;font-weight:300}
+
+/* Two column layout */
+.page-body{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:24px 20px 80px;display:grid;grid-template-columns:340px 1fr;gap:24px;align-items:start}
+@media(max-width:800px){.page-body{grid-template-columns:1fr}}
+
+/* LEFT — Crop picker */
+.crop-picker{background:white;border:1px solid rgba(74,44,23,0.1);border-radius:20px;box-shadow:0 8px 28px var(--shadow);overflow:hidden;position:sticky;top:20px}
+.picker-head{padding:18px 20px 14px;border-bottom:1px solid rgba(74,44,23,0.07)}
+.picker-head-title{font-family:'Playfair Display',serif;font-size:15px;font-weight:700;margin-bottom:3px}
+.picker-head-sub{font-size:11px;color:var(--bark);opacity:.6}
+
+/* Category tabs */
+.cat-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid rgba(74,44,23,0.06)}
+.cat-tab{font-family:'DM Sans',sans-serif;font-size:11px;font-weight:500;padding:4px 10px;border-radius:16px;border:1.5px solid rgba(74,44,23,.12);background:white;color:var(--bark);cursor:pointer;transition:all .18s}
+.cat-tab:hover{border-color:var(--moss);color:var(--moss)}
+.cat-tab.active{background:var(--moss);color:white;border-color:var(--moss)}
+
+/* Crop list */
+.crop-list{max-height:520px;overflow-y:auto;padding:10px}
+.crop-list::-webkit-scrollbar{width:4px}
+.crop-list::-webkit-scrollbar-track{background:transparent}
+.crop-list::-webkit-scrollbar-thumb{background:rgba(74,44,23,0.15);border-radius:4px}
+
+.crop-btn{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid transparent;border-radius:12px;background:transparent;cursor:pointer;transition:all .18s;text-align:left;font-family:'DM Sans',sans-serif;margin-bottom:4px}
+.crop-btn:hover{background:var(--mist);border-color:rgba(61,107,53,0.15)}
+.crop-btn.active{background:linear-gradient(135deg,rgba(61,107,53,0.1),rgba(61,107,53,0.04));border-color:var(--moss)}
+.crop-btn.hidden{display:none}
+.crop-btn-emoji{font-size:22px;flex-shrink:0;width:30px;text-align:center}
+.crop-btn-info{flex:1;min-width:0}
+.crop-btn-name{font-size:13px;font-weight:600;color:var(--soil)}
+.crop-btn-soil{font-size:10px;color:var(--bark);opacity:.6;margin-top:1px}
+.crop-btn-season{font-size:10px;color:var(--moss);font-weight:500;margin-top:1px}
+.crop-btn-check{font-size:14px;color:var(--moss);opacity:0;transition:opacity .2s;flex-shrink:0}
+.crop-btn.active .crop-btn-check{opacity:1}
+
+/* RIGHT — Form */
+.form-card{background:white;border:1px solid rgba(74,44,23,0.1);border-radius:20px;box-shadow:0 8px 28px var(--shadow);padding:32px 32px;animation:fadeUp .5s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.form-card{padding:20px 16px}}
+
+.section-label{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--moss);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-label::after{content:'';flex:1;height:1px;background:linear-gradient(to right,rgba(61,107,53,.2),transparent)}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+@media(max-width:500px){.grid-3{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:4px}
+label{font-size:11px;font-weight:600;color:var(--bark);text-transform:uppercase;letter-spacing:.5px}
+.field-hint{font-size:10px;color:var(--bark);opacity:.4;font-weight:300}
+input[type="number"]{width:100%;padding:10px 12px;border:1.5px solid rgba(74,44,23,0.14);border-radius:9px;font-family:'DM Sans',sans-serif;font-size:15px;color:var(--soil);background:var(--cream);transition:all .2s;outline:none;-moz-appearance:textfield}
+input[type="number"]::-webkit-outer-spin-button,input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none}
+input[type="number"]:focus{border-color:var(--moss);background:white;box-shadow:0 0 0 3px rgba(61,107,53,.1)}
+input[type="number"].error{border-color:var(--clay);box-shadow:0 0 0 3px rgba(181,112,74,.1)}
+input[type="number"].filled{border-color:var(--leaf);background:#f4fff2}
+
+/* Selected banner */
+.sel-banner{background:linear-gradient(135deg,rgba(61,107,53,0.07),rgba(61,107,53,0.02));border:1px solid rgba(61,107,53,0.2);border-radius:12px;padding:12px 15px;margin-bottom:20px;display:none;align-items:center;gap:10px}
+.sel-banner.show{display:flex}
+.sel-emoji{font-size:22px}
+.sel-texts{flex:1;min-width:0}
+.sel-name{font-size:13px;font-weight:700;color:var(--moss)}
+.sel-detail{font-size:10px;color:var(--bark);opacity:.65;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel-clear{font-size:11px;color:var(--clay);background:none;border:none;font-family:'DM Sans',sans-serif;cursor:pointer;padding:4px 6px;border-radius:6px;flex-shrink:0}
+.sel-clear:hover{background:rgba(181,112,74,0.1)}
+
+.divider{height:1px;background:rgba(74,44,23,.07);margin:20px 0}
+.btn-predict{width:100%;padding:14px;background:linear-gradient(135deg,var(--moss),#4a8040);color:white;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;border:none;border-radius:12px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 18px rgba(61,107,53,.3)}
+.btn-predict:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(61,107,53,.4)}
+.btn-predict:active{transform:none}
+.btn-predict:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.spinner{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.error-msg{background:#fff0ec;border:1px solid rgba(181,112,74,.25);color:var(--clay);border-radius:10px;padding:11px 15px;font-size:13px;margin-top:12px;display:none}
+.error-msg.visible{display:block}
+
+/* Result */
+.result{margin-top:24px;border-radius:16px;overflow:hidden;display:none;animation:fadeUp .4s ease both}
+.result.visible{display:block}
+.result-head{background:linear-gradient(135deg,var(--moss),#3a6032);color:white;padding:22px 26px;position:relative;overflow:hidden}
+.result-head::after{content:'🌿';position:absolute;right:20px;top:50%;transform:translateY(-50%);font-size:44px;opacity:.13}
+.r-label{font-size:10px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;opacity:.6;margin-bottom:4px}
+.r-crop{font-family:'Playfair Display',serif;font-size:30px;font-weight:900;margin-bottom:3px}
+.r-zone{font-size:12px;opacity:.68;font-weight:300;margin-bottom:5px}
+.r-soil{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,0.14);border-radius:20px;padding:3px 11px;font-size:11px;font-weight:500;margin-bottom:10px}
+.conf-row{display:flex;align-items:center;gap:10px}
+.conf-bar{flex:1;height:5px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden}
+.conf-fill{height:100%;background:var(--sprout);border-radius:999px;transition:width 1.2s cubic-bezier(.22,1,.36,1);width:0%}
+.conf-pct{font-size:13px;font-weight:500;opacity:.88;min-width:34px}
+.result-body{background:var(--mist);border:1px solid rgba(74,44,23,.08);border-top:none;padding:16px 26px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+@media(max-width:500px){.chips{grid-template-columns:repeat(2,1fr)}}
+.chip{background:white;border-radius:10px;padding:9px 12px;border:1px solid rgba(74,44,23,.07)}
+.chip-l{font-size:9px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--bark);opacity:.45;margin-bottom:2px}
+.chip-v{font-size:12px;font-weight:500;color:var(--soil)}
+.t3-title{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--bark);opacity:.45;margin-bottom:10px}
+.t3-list{display:flex;flex-direction:column;gap:9px}
+.t3-row{display:grid;grid-template-columns:18px 1fr 1fr 2fr 40px;align-items:center;gap:8px}
+@media(max-width:480px){.t3-row{grid-template-columns:18px 1fr 2fr 36px}.t3-soil{display:none}}
+.t3-rank{font-size:10px;font-weight:700;color:var(--clay)}
+.t3-name{font-size:13px;font-weight:500;text-transform:capitalize;color:var(--soil)}
+.t3-soil{font-size:10px;color:var(--bark);opacity:.55}
+.t3-bar{height:4px;background:rgba(74,44,23,.08);border-radius:999px;overflow:hidden}
+.t3-fill{height:100%;border-radius:999px;background:var(--leaf);transition:width 1s ease;width:0%}
+.t3-pct{font-size:11px;color:var(--bark);opacity:.6;text-align:right}
+
+.api-note{background:rgba(74,44,23,.04);border:1px solid rgba(74,44,23,.08);border-radius:10px;padding:9px 13px;font-size:12px;color:var(--bark);margin-bottom:22px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.api-input{padding:5px 9px;border:1.5px solid rgba(74,44,23,.13);border-radius:7px;font-family:monospace;font-size:11px;color:var(--soil);background:white;outline:none;flex:1;min-width:140px}
+.api-input:focus{border-color:var(--moss)}
+
+footer{position:relative;z-index:1;text-align:center;padding:32px 24px 24px;font-size:11px;color:var(--bark);opacity:.35;line-height:2}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">🌿</div>
+      <div class="logo-texts">
+        <div class="logo-title">Crop Suitability Prediction Using Machine Learning</div>
+<!--         <div class="logo-sub">Final Year Project Nigerian Crops Random Forest Model</div>
+ -->      </div>
+    </div>
+   <!--  <div class="header-badge">🇳🇬 Nigeria</div> -->
+  </div>
+</header>
+
+<div class="hero">
+  <!-- <div class="hero-eyebrow">Precision Agriculture</div> -->
+  <h1>Crop Suitability Prediction Using Machine Learning</h1>
+  <p class="hero-sub">Click any of the 20 Nigerian crops on the left to instantly predict its suitability or enter your own soil values manually.</p>
+</div>
+
+<div class="page-body">
+
+  <!-- LEFT: Crop Picker -->
+  <div class="crop-picker">
+    <div class="picker-head">
+      <div class="picker-head-title">All 20 Nigerian Crops</div>
+      <div class="picker-head-sub">Click any crop to auto-fill & predict</div>
+    </div>
+    <!-- <div class="cat-tabs">
+      <button class="cat-tab active" onclick="filterCat('all',this)">All</button>
+      <button class="cat-tab" onclick="filterCat('staple',this)">🌾 Staple</button>
+      <button class="cat-tab" onclick="filterCat('dryland',this)">🌵 Dry Zone</button>
+      <button class="cat-tab" onclick="filterCat('cash',this)">💰 Cash</button>
+      <button class="cat-tab" onclick="filterCat('fruit',this)">🍅 Fruits</button>
+    </div> -->
+    <div class="crop-list" id="cropList"></div>
+  </div>
+
+  <!-- RIGHT: Form -->
+  <div class="form-card">
+
+    <div class="api-note">
+      <input type="text" class="api-input" id="apiUrl" value="http://localhost:5000">
+    </div>
+
+    <!-- Selected crop banner -->
+    <div class="sel-banner" id="selBanner">
+      <div class="sel-emoji" id="selEmoji">🌾</div>
+      <div class="sel-texts">
+        <div class="sel-name" id="selName">—</div>
+        <div class="sel-detail" id="selDetail">—</div>
+      </div>
+      <button class="sel-clear" onclick="clearSel()">✕ Clear</button>
+    </div>
+
+    <div class="section-label">Soil Nutrients (mg/kg)</div>
+    <div class="grid-3">
+      <div class="field"><label for="N">Nitrogen (N)</label><span class="field-hint">0 – 145</span><input type="number" id="N" placeholder="e.g. 80" min="0" max="145" step="0.1"></div>
+      <div class="field"><label for="P">Phosphorus (P)</label><span class="field-hint">10 – 80</span><input type="number" id="P" placeholder="e.g. 40" min="0" max="100" step="0.1"></div>
+      <div class="field"><label for="K">Potassium (K)</label><span class="field-hint">20 – 150</span><input type="number" id="K" placeholder="e.g. 60" min="0" max="200" step="0.1"></div>
+    </div>
+
+    <div class="section-label">Climate Conditions</div>
+    <div class="grid-2">
+      <div class="field"><label for="temperature">Temperature (°C)</label><span class="field-hint">20 – 38</span><input type="number" id="temperature" placeholder="e.g. 27" min="15" max="45" step="0.1"></div>
+      <div class="field"><label for="humidity">Humidity (%)</label><span class="field-hint">25 – 95</span><input type="number" id="humidity" placeholder="e.g. 70" min="0" max="100" step="0.1"></div>
+    </div>
+
+    <div class="section-label">Soil Chemistry & Rainfall</div>
+    <div class="grid-2">
+      <div class="field"><label for="ph">Soil pH</label><span class="field-hint">4.5 – 8.0</span><input type="number" id="ph" placeholder="e.g. 6.5" min="3" max="10" step="0.01"></div>
+      <div class="field"><label for="rainfall">Rainfall (mm/year)</label><span class="field-hint">30 – 350</span><input type="number" id="rainfall" placeholder="e.g. 150" min="0" max="400" step="0.1"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="btn-predict" id="predictBtn" onclick="predict()">
+      <span id="btnText">Predict Best Crop</span>
+      <span id="btnIcon" style="font-size:17px;">🌿</span>
+      <div class="spinner" id="spinner"></div>
+    </button>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- Result -->
+    <div class="result" id="result">
+      <div class="result-head">
+        <div class="r-label">Best Crop for Your Soil</div>
+        <div class="r-crop" id="rCrop">—</div>
+        <div class="r-zone" id="rZone"></div>
+        <div class="r-soil" id="rSoil">🪱 —</div>
+        <div class="conf-row">
+          <div class="conf-bar"><div class="conf-fill" id="confBar"></div></div>
+          <div class="conf-pct" id="confPct">0%</div>
+        </div>
+      </div>
+      <div class="result-body">
+        <div class="chips" id="chips"></div>
+        <div class="t3-title">Top Recommendations</div>
+        <div class="t3-list" id="t3List"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- <footer>
+  Crop Suitability Prediction Using Machine Learning &nbsp;·&nbsp; Final Year Project<br>
+  20 Nigerian Crops &nbsp;·&nbsp; Random Forest Classifier &nbsp;·&nbsp; IITA / FAO Nigeria Data
+</footer> -->
+
+<script>
+const crops=[
+  {key:"cassava",    emoji:"🍠",name:"Cassava",     cat:"staple", soil:"Sandy Loam",         zone:"Nationwide (South-South, SW, SE)",    season:"Mar – Jun",note:"World #1 producer",   N:85, P:35, K:60, temperature:26.5,humidity:72,ph:6.2,rainfall:175},
+  {key:"yam",        emoji:"🌾",name:"Yam",          cat:"staple", soil:"Well-drained Loamy", zone:"Middle Belt, SE (Benue, Plateau)",    season:"Jan – Apr",note:"70% of world supply",  N:105,P:45, K:80, temperature:28.0,humidity:80,ph:6.0,rainfall:200},
+  {key:"maize",      emoji:"🌽",name:"Maize",         cat:"staple", soil:"Loamy",              zone:"Nationwide (Kaduna, Plateau, Oyo)",   season:"Apr – Jun",note:"Major staple crop",    N:95, P:65, K:40, temperature:22.0,humidity:60,ph:6.5,rainfall:100},
+  {key:"rice",       emoji:"🌾",name:"Rice",          cat:"staple", soil:"Clayey/Waterlogged", zone:"Kebbi, Niger, Anambra, Benue",        season:"May – Jul",note:"Major staple crop",    N:110,P:60, K:55, temperature:24.0,humidity:88,ph:5.8,rainfall:260},
+  {key:"sweetpotato",emoji:"🍠",name:"Sweet Potato",  cat:"staple", soil:"Sandy Loam",         zone:"Plateau, Kaduna, Kogi",               season:"Apr – Jul",note:"High vitamin A",       N:65, P:38, K:88, temperature:25.5,humidity:63,ph:6.2,rainfall:135},
+  {key:"sorghum",    emoji:"🌾",name:"Sorghum",       cat:"dryland",soil:"Sandy Clay Loam",    zone:"Northern Nigeria (Kano, Sokoto)",     season:"Jun – Aug",note:"Drought tolerant",     N:55, P:28, K:40, temperature:31.0,humidity:38,ph:6.8,rainfall:75},
+  {key:"millet",     emoji:"🌾",name:"Millet",        cat:"dryland",soil:"Sandy",              zone:"Far North (Kano, Sokoto, Borno)",     season:"Jun – Aug",note:"Suits arid regions",   N:35, P:20, K:30, temperature:34.0,humidity:30,ph:7.0,rainfall:50},
+  {key:"groundnut",  emoji:"🥜",name:"Groundnut",     cat:"dryland",soil:"Sandy Loam",         zone:"Northern Nigeria (Kano, Katsina)",    season:"Jun – Jul",note:"Major oil crop",       N:20, P:55, K:45, temperature:29.0,humidity:55,ph:6.3,rainfall:90},
+  {key:"cowpea",     emoji:"🫘",name:"Cowpea",        cat:"dryland",soil:"Sandy Loam",         zone:"Nationwide",                          season:"Jun – Sep",note:"Protein-rich legume",  N:18, P:35, K:30, temperature:31.0,humidity:50,ph:6.5,rainfall:88},
+  {key:"cotton",     emoji:"🌿",name:"Cotton",        cat:"dryland",soil:"Black Clay",         zone:"Kano, Zamfara, Sokoto, Kebbi",        season:"Jun – Jul",note:"Textile cash crop",    N:60, P:38, K:46, temperature:32.0,humidity:50,ph:7.0,rainfall:108},
+  {key:"cocoa",      emoji:"🍫",name:"Cocoa",         cat:"cash",   soil:"Deep Loamy",         zone:"SW (Ondo, Osun, Ekiti, Cross River)", season:"Oct – Mar",note:"Top export crop",      N:78, P:30, K:92, temperature:25.5,humidity:88,ph:5.8,rainfall:235},
+  {key:"oilpalm",    emoji:"🌴",name:"Oil Palm",      cat:"cash",   soil:"Acidic Loamy Clay",  zone:"South-South, SE (Rivers, Akwa Ibom)", season:"Year round",note:"Major export",        N:80, P:45, K:110,temperature:29.0,humidity:88,ph:5.0,rainfall:275},
+  {key:"soybean",    emoji:"🫘",name:"Soybean",       cat:"cash",   soil:"Loamy",              zone:"Middle Belt (Benue, Kaduna)",          season:"Jun – Aug",note:"Growing export crop",  N:18, P:58, K:44, temperature:23.0,humidity:64,ph:6.8,rainfall:120},
+  {key:"ginger",     emoji:"🫚",name:"Ginger",        cat:"cash",   soil:"Rich Sandy Loam",    zone:"Kaduna, Nasarawa, Taraba",             season:"Apr – Jun",note:"Major export spice",   N:85, P:47, K:77, temperature:23.0,humidity:82,ph:6.2,rainfall:178},
+  {key:"sugarcane",  emoji:"🌾",name:"Sugarcane",     cat:"cash",   soil:"Loamy Clay",         zone:"Jigawa, Kebbi, Niger, Benue",          season:"Jan – Apr",note:"Sugar production",     N:116,P:44, K:118,temperature:28.0,humidity:80,ph:6.8,rainfall:230},
+  {key:"plantain",   emoji:"🍌",name:"Plantain",      cat:"fruit",  soil:"Rich Loamy",         zone:"Southwest, Southeast, South-South",   season:"Year round",note:"Staple food",          N:107,P:42, K:116,temperature:29.0,humidity:88,ph:6.4,rainfall:235},
+  {key:"banana",     emoji:"🍌",name:"Banana",        cat:"fruit",  soil:"Well-drained Loamy", zone:"Rivers, Cross River, Lagos",           season:"Year round",note:"High market demand",   N:92, P:35, K:100,temperature:27.5,humidity:82,ph:6.4,rainfall:208},
+  {key:"tomato",     emoji:"🍅",name:"Tomato",        cat:"fruit",  soil:"Loamy",              zone:"Kano, Kaduna, Plateau, Sokoto",        season:"Oct – Jan",note:"High demand vegetable", N:87, P:65, K:58, temperature:22.5,humidity:57,ph:6.5,rainfall:92},
+  {key:"pepper",     emoji:"🌶️",name:"Pepper",        cat:"fruit",  soil:"Loamy Sand",         zone:"Nationwide",                          season:"Mar – Jun",note:"Spice & vegetable",    N:70, P:50, K:52, temperature:29.0,humidity:65,ph:6.3,rainfall:123},
+  {key:"melon",      emoji:"🍈",name:"Melon",         cat:"fruit",  soil:"Sandy Loam",         zone:"Nationwide (Plateau, Benue, Ondo)",   season:"Apr – Jun",note:"Oil seed crop",         N:48, P:45, K:46, temperature:30.0,humidity:50,ph:6.5,rainfall:94},
+];
+
+const cropMap={};
+crops.forEach(c=>cropMap[c.key]=c);
+let activeCrop=null;
+
+// Build crop list
+function buildList(){
+  const list=document.getElementById('cropList');
+  list.innerHTML='';
+  crops.forEach(c=>{
+    const btn=document.createElement('button');
+    btn.className='crop-btn';
+    btn.id='cb_'+c.key;
+    btn.onclick=()=>pickCrop(c.key);
+    btn.innerHTML=`
+      <div class="crop-btn-emoji">${c.emoji}</div>
+      <div class="crop-btn-info">
+        <div class="crop-btn-name">${c.name}</div>
+        <div class="crop-btn-season">📅 ${c.season}</div>
+      </div>
+      <div class="crop-btn-check">✓</div>`;
+    list.appendChild(btn);
+  });
+}
+
+function filterCat(cat,tab){
+  document.querySelectorAll('.cat-tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  crops.forEach(c=>{
+    const el=document.getElementById('cb_'+c.key);
+    if(el) el.classList.toggle('hidden',cat!=='all'&&c.cat!==cat);
+  });
+}
+
+function pickCrop(key){
+  const c=cropMap[key];if(!c)return;
+  // Deselect old
+  if(activeCrop){const old=document.getElementById('cb_'+activeCrop);if(old)old.classList.remove('active')}
+  activeCrop=key;
+  document.getElementById('cb_'+key).classList.add('active');
+  // Fill fields
+  ['N','P','K','temperature','humidity','ph','rainfall'].forEach(f=>{
+    const el=document.getElementById(f);
+    if(el){el.value=c[f];el.classList.remove('error');el.classList.add('filled');setTimeout(()=>el.classList.remove('filled'),1800)}
+  });
+  // Banner
+  document.getElementById('selEmoji').textContent=c.emoji;
+  document.getElementById('selName').textContent=c.name+' — '+c.soil;
+  document.getElementById('selDetail').textContent='📍 '+c.zone+' · 📅 '+c.season+' · '+c.note;
+  document.getElementById('selBanner').classList.add('show');
+  hideError();
+  // Auto predict after short delay
+  setTimeout(()=>predict(),400);
+}
+
+function clearSel(){
+  if(activeCrop){const old=document.getElementById('cb_'+activeCrop);if(old)old.classList.remove('active')}
+  activeCrop=null;
+  document.getElementById('selBanner').classList.remove('show');
+  ['N','P','K','temperature','humidity','ph','rainfall'].forEach(f=>{const el=document.getElementById(f);if(el)el.value=''});
+  document.getElementById('result').classList.remove('visible');
+  hideError();
+}
+
+function getInputs(){
+  const ids=['N','P','K','temperature','humidity','ph','rainfall'];
+  const v={};let ok=true;
+  ids.forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove('error');
+    const n=parseFloat(el.value);
+    if(isNaN(n)||el.value===''){el.classList.add('error');ok=false}
+    v[id]=n;
+  });
+  return ok?v:null;
+}
+function showError(m){const el=document.getElementById('errorMsg');el.textContent='⚠️ '+m;el.classList.add('visible')}
+function hideError(){document.getElementById('errorMsg').classList.remove('visible')}
+function setLoading(on){
+  const btn=document.getElementById('predictBtn');
+  btn.disabled=on;
+  document.getElementById('btnText').textContent=on?'Predicting…':'Predict Best Crop';
+  document.getElementById('btnIcon').style.display=on?'none':'inline';
+  document.getElementById('spinner').style.display=on?'block':'none';
+}
+
+async function predict(){
+  hideError();
+  const inputs=getInputs();
+  if(!inputs){showError('Please fill in all fields or click a crop on the left.');return}
+  setLoading(true);
+  const apiUrl=document.getElementById('apiUrl').value.replace(/\/$/,'');
+  try{
+    const res=await fetch(`${apiUrl}/predict`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inputs)});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||'Prediction failed');
+    showResult(data);
+  }catch(err){
+    if(err.message.includes('fetch')||err.message.includes('Failed')||err.message.includes('NetworkError')){
+      showError(`Cannot reach backend at "${apiUrl}". Make sure python app.py is running.`);
+    }else showError(err.message);
+  }finally{setLoading(false)}
+}
+
+function showResult(data){
+  const crop=data.predicted_crop;
+  const info=cropMap[crop]||{};
+  const soil=data.soil_type||info.soil||'Loamy Soil';
+  document.getElementById('rCrop').textContent=(info.emoji||'🌿')+' '+(info.name||crop);
+  document.getElementById('rZone').textContent=info.zone?'📍 '+info.zone:'';
+  document.getElementById('rSoil').textContent='🪱 '+soil;
+  setTimeout(()=>{document.getElementById('confBar').style.width=data.confidence+'%';document.getElementById('confPct').textContent=data.confidence+'%'},100);
+  document.getElementById('chips').innerHTML=`
+    <div class="chip"><div class="chip-l">Soil Type</div><div class="chip-v">${soil}</div></div>
+    <div class="chip"><div class="chip-l">Planting Season</div><div class="chip-v">${info.season||'—'}</div></div>
+    <div class="chip"><div class="chip-l">Confidence</div><div class="chip-v">${data.confidence}%</div></div>
+    <div class="chip"><div class="chip-l">Notable</div><div class="chip-v">${info.note||'—'}</div></div>`;
+  const list=document.getElementById('t3List');
+  list.innerHTML='';
+  data.top3_recommendations.forEach((item,i)=>{
+    const ii=cropMap[item.crop]||{};
+    list.innerHTML+=`<div class="t3-row">
+      <div class="t3-rank">${i+1}</div>
+      <div class="t3-name">${ii.emoji||'🌿'} ${ii.name||item.crop}</div>
+      <div class="t3-soil">🪱 ${item.soil_type||ii.soil||'Loamy'}</div>
+      <div class="t3-bar"><div class="t3-fill" data-w="${item.confidence}" style="width:0%"></div></div>
+      <div class="t3-pct">${item.confidence}%</div>
+    </div>`;
+  });
+  document.getElementById('result').classList.add('visible');
+  setTimeout(()=>document.querySelectorAll('.t3-fill').forEach(el=>el.style.width=el.dataset.w+'%'),150);
+  document.getElementById('result').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+buildList();
+</script>
+</body>
+</html>
